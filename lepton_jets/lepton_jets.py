@@ -60,6 +60,50 @@ _, weight_t, data_a1 = nn(data_a1, data_a)
 data_t_comp = data_a1[:, :4]
 data_t_bar_comp = data_a1[:, 4:]
 
+# -------
+
+data_mx = uproot.concatenate(
+    {"for_cres_NLO_ttbar.root": "BHSntuples"},
+    ["id", "weight", "part", "px", "py", "pz", "E"],
+    library="np"
+)
+data_mx_b = {}
+
+mask_born = data_mx["part"] == "B"
+for k in data_mx:
+    data_mx_b[k] = data_mx[k][mask_born]
+
+# part == B
+px_mx_b = np.array([p[:2] for p in data_mx_b["px"]], dtype=np.float64)
+py_mx_b = np.array([p[:2] for p in data_mx_b["py"]], dtype=np.float64)
+pz_mx_b = np.array([p[:2] for p in data_mx_b["pz"]], dtype=np.float64)
+E_mx_b  = np.array([p[:2] for p in data_mx_b["E"]],  dtype=np.float64)
+
+def make_4vec(E, px, py, pz, idx):
+    m = np.sqrt(np.maximum(0.0, E[:, idx]**2 - px[:, idx]**2 - py[:, idx]**2 - pz[:, idx]**2))
+    return np.column_stack([px[:, idx], py[:, idx], pz[:, idx], m])
+
+mx_t_b = make_4vec(E_mx_b, px_mx_b, py_mx_b, pz_mx_b, 0)
+mx_t_bar_b = make_4vec(E_mx_b, px_mx_b, py_mx_b, pz_mx_b, 1)
+mx_all_b = np.concatenate([mx_t_b, mx_t_bar_b])
+
+weight_mx_b = data_mx_b["weight"]
+weight_mx_all_b = np.concatenate([weight_mx_b, weight_mx_b])
+
+# part all
+px_mx = np.array([p[:2] for p in data_mx["px"]], dtype=np.float64)
+py_mx = np.array([p[:2] for p in data_mx["py"]], dtype=np.float64)
+pz_mx = np.array([p[:2] for p in data_mx["pz"]], dtype=np.float64)
+E_mx  = np.array([p[:2] for p in data_mx["E"]],  dtype=np.float64)
+
+mx_t = make_4vec(E_mx, px_mx, py_mx, pz_mx, 0)
+mx_t_bar = make_4vec(E_mx, px_mx, py_mx, pz_mx, 1)
+mx_all = np.concatenate([mx_t, mx_t_bar])
+
+weight_mx = data_mx["weight"]
+weight_mx_all = np.concatenate([weight_mx, weight_mx])
+# -------
+
 
 def pT(p):
     return np.sqrt(p[:, 0]**2 + p[:, 1]**2)
@@ -143,18 +187,51 @@ if __name__ == "__main__":
             vals = obs["func"](data_t, data_t_bar)
             vals_comp = obs["func"](data_t_comp, data_t_bar_comp)
             w_comp = weight_t
+
+            vals_mx_b = obs["func"](mx_t_b, mx_t_bar_b)
+            w_mx_b = weight_mx_b
+
+            vals_mx = obs["func"](mx_t, mx_t_bar)
+            w_mx = weight_mx
+
+
         else:
             vals = obs["func"](data_all)
             vals_comp = obs["func"](data_all1)
             w_comp = weight
 
+            vals_mx_b = obs["func"](mx_all_b)
+            w_mx_b = weight_mx_all_b
+
+            vals_mx = obs["func"](mx_all)
+            w_mx = weight_mx_all
+
+        #data
         count, _ = np.histogram(vals, bins=bin)
         data_y = count / (len(vals) * bin_width)
 
+        #madgraph
         count_comp, _ = np.histogram(vals_comp, bins=bin, weights=w_comp)
         data_y_comp = count_comp / (np.sum(w_comp) * bin_width)
 
-        print(rms(data_y, data_y_comp))
+        #mx part == B
+        count_mx, _ = np.histogram(vals_mx_b, bins=bin, weights=w_mx_b)
+        data_y_mx_b = count_mx / (np.sum(w_mx_b) * bin_width)
+
+        err_sq_mx_b, _ = np.histogram(vals_mx_b, bins=bin, weights=w_mx_b**2)
+        data_y_mx_b_err = np.sqrt(err_sq_mx_b) / (np.sum(w_mx_b) * bin_width)
+
+        #mx part all
+        count_mx, _ = np.histogram(vals_mx, bins=bin, weights=w_mx)
+        data_y_mx = count_mx / (np.sum(w_mx) * bin_width)
+        
+        err_sq_mx, _ = np.histogram(vals_mx, bins=bin, weights=w_mx**2)
+        data_y_mx_err = np.sqrt(err_sq_mx) / (np.sum(w_mx) * bin_width)
+
+        print(obs["name"], ":")
+        print(f" RMS: " ,rms(data_y, data_y_comp))   
+        print(f"ERR(part == B): " , (data_y_mx_b_err / data_y_mx_b) * 100)
+        print(f"ERR(part all): " , (data_y_mx_err / data_y_mx) * 100)
 
         fig, ax = plt.subplots(figsize=(8, 6))
         ax.set_xlabel(obs["xlabel"])
@@ -168,6 +245,8 @@ if __name__ == "__main__":
         ax.errorbar(x, y, xerr=x_err, yerr=y_total, fmt='o', color='black', capsize=0, label='Data')
         ax.stairs(data_y * 1000, bin, color='red', label='MadGraph')
         ax.stairs(data_y_comp * 1000, bin, color='blue', label='MadGraph comp')
+        ax.errorbar(x, data_y_mx_b * 1000, xerr=x_err, yerr=data_y_mx_b_err * 1000, fmt='^', color='green', capsize=0, label='Matrix (part == B)')
+        ax.errorbar(x, data_y_mx * 1000, xerr=x_err, yerr=data_y_mx_err * 1000, fmt='^', color='purple', capsize=0, label='Matrix (part all)')
 
         ax.legend(loc='upper right', frameon=False, fontsize=12)
 
