@@ -102,7 +102,17 @@ mx_all = np.concatenate([mx_t, mx_t_bar])
 
 weight_mx = data_mx["weight"]
 weight_mx_all = np.concatenate([weight_mx, weight_mx])
-# -------
+
+# --- Групування однакових id для похибок ---
+_, first_idx, inv_idx = np.unique(data_mx["id"], return_index=True, return_inverse=True)
+
+w_mx_grouped = np.bincount(inv_idx, weights=weight_mx)
+mx_t_grouped = mx_t[first_idx]
+mx_t_bar_grouped = mx_t_bar[first_idx]
+
+mx_all_grouped = np.concatenate([mx_t_grouped, mx_t_bar_grouped])
+w_mx_all_grouped = np.concatenate([w_mx_grouped, w_mx_grouped])
+# ------------------
 
 
 def pT(p):
@@ -194,6 +204,9 @@ if __name__ == "__main__":
             vals_mx = obs["func"](mx_t, mx_t_bar)
             w_mx = weight_mx
 
+            vals_mx_err = obs["func"](mx_t_grouped, mx_t_bar_grouped)  # <--- додати
+            w_mx_err = w_mx_grouped                                    # <--- додати
+
 
         else:
             vals = obs["func"](data_all)
@@ -205,6 +218,9 @@ if __name__ == "__main__":
 
             vals_mx = obs["func"](mx_all)
             w_mx = weight_mx_all
+
+            vals_mx_err = obs["func"](mx_all_grouped)  # <--- додати
+            w_mx_err = w_mx_all_grouped                # <--- додати
 
         #data
         count, _ = np.histogram(vals, bins=bin)
@@ -225,7 +241,7 @@ if __name__ == "__main__":
         count_mx, _ = np.histogram(vals_mx, bins=bin, weights=w_mx)
         data_y_mx = count_mx / (np.sum(w_mx) * bin_width)
         
-        err_sq_mx, _ = np.histogram(vals_mx, bins=bin, weights=w_mx**2)
+        err_sq_mx, _ = np.histogram(vals_mx_err, bins=bin, weights=w_mx_err**2)
         data_y_mx_err = np.sqrt(err_sq_mx) / (np.sum(w_mx) * bin_width)
 
         print(obs["name"], ":")
