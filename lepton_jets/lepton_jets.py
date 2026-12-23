@@ -180,6 +180,18 @@ if __name__ == "__main__":
     output = Path("plots")
     output.mkdir(exist_ok=True)
 
+    # Повний переріз 
+        
+    xs_b = np.sum(weight_mx_b)
+    xs_b_err = np.sqrt(np.sum(weight_mx_b**2))
+
+    xs_all = np.sum(w_mx_grouped)
+    xs_all_err = np.sqrt(np.sum(w_mx_grouped**2))
+
+    print("Переріз(part == B): " , xs_b, "+/-", xs_b_err, "(", xs_b_err / xs_b * 100, "%)")
+    print("Переріз(part all): " , xs_all, "+/-", xs_all_err, "(", xs_all_err / xs_all * 100, "%)")
+
+
     for obs in observable:
         pt = df[df["observable"] == obs["name"]]
 
@@ -254,22 +266,23 @@ if __name__ == "__main__":
         print(f"ERR(part == B): " , (data_y_mx_b_err / data_y_mx_b) * 100)
         print(f"ERR(part all): " , (data_y_mx_err / data_y_mx) * 100)
 
-        fig, ax = plt.subplots(figsize=(8, 6))
-        ax.set_xlabel(obs["xlabel"])
-        ax.set_ylabel("sigma * 10^(-3)")
+        fig, ax_top = plt.subplots(figsize=(8, 6))
+
+        ax_top.set_xlabel(obs["xlabel"])
+        ax_top.set_ylabel("sigma * 10^(-3)")
 
         if obs.get("log_scale"):
-            ax.set_yscale("log")
+            ax_top.set_yscale("log")
         if "xlim" in obs:
-            ax.set_xlim(obs["xlim"])
+            ax_top.set_xlim(obs["xlim"])
 
-        ax.errorbar(x, y, xerr=x_err, yerr=y_total, fmt='o', color='black', capsize=0, label='Data')
-        ax.stairs(data_y * 1000, bin, color='red', label='MadGraph')
-        ax.stairs(data_y_comp * 1000, bin, color='blue', label='MadGraph comp')
-        ax.errorbar(x, data_y_mx_b * 1000, xerr=x_err, yerr=data_y_mx_b_err * 1000, fmt='^', color='green', capsize=0, label='Matrix (part == B)')
-        ax.errorbar(x, data_y_mx * 1000, xerr=x_err, yerr=data_y_mx_err * 1000, fmt='^', color='purple', capsize=0, label='Matrix (part all)')
+        ax_top.errorbar(x, y, xerr=x_err, yerr=y_total, fmt='o', color='black', capsize=0, label='Data')
+        ax_top.stairs(data_y * 1000, bin, color='red', label='MadGraph')
+        ax_top.stairs(data_y_comp * 1000, bin, color='blue', label='MadGraph comp')
+        ax_top.errorbar(x, data_y_mx_b * 1000, xerr=x_err, yerr=data_y_mx_b_err * 1000, fmt='^', color='green', capsize=0, label='Matrix (part == B)')
+        ax_top.errorbar(x, data_y_mx * 1000, xerr=x_err, yerr=data_y_mx_err * 1000, fmt='^', color='purple', capsize=0, label='Matrix (part all)')
 
-        ax.legend(loc='upper right', frameon=False, fontsize=12)
+        ax_top.legend(loc='upper right', frameon=False, fontsize=12)
 
         plt.savefig(output / f"{obs['name']}.png", dpi=150, bbox_inches="tight")
         plt.close(fig)
